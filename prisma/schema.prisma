@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum ProjectVisibility {
+  PRIVATE
+  INTERNAL
+  PUBLIC
+}
+
+enum DeploymentStatus {
+  QUEUED
+  BUILDING
+  READY
+  FAILED
+  CANCELED
+}
+
+model User {
+  id              String       @id @default(cuid())
+  email           String       @unique
+  name            String?
+  avatarUrl       String?
+  emailVerifiedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  memberships     Membership[]
+  createdProjects Project[]    @relation("ProjectCreator")
+  createdWorkspaces Workspace[] @relation("WorkspaceCreator")
+  activities      ActivityEvent[]
+}
+
+model Workspace {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  creatorId   String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  creator     User         @relation("WorkspaceCreator", fields: [creatorId], references: [id])
+  memberships Membership[]
+  projects    Project[]
+  activities  ActivityEvent[]
+}
+
+model Membership {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        MembershipRole @default(MEMBER)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId, role])
+}
+
+model Project {
+  id          String            @id @default(cuid())
+  workspaceId String
+  creatorId   String
+  name        String
+  slug        String
+  description String?
+  visibility  ProjectVisibility @default(PRIVATE)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator     User              @relation("ProjectCreator", fields: [creatorId], references: [id])
+  repository  Repository?
+  deployments Deployment[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, updatedAt])
+}
+
+model Repository {
+  id            String   @id @default(cuid())
+  projectId     String   @unique
+  provider      String   @default("internal")
+  defaultBranch String   @default("main")
+  cloneUrl      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Deployment {
+  id          String           @id @default(cuid())
+  projectId   String
+  status      DeploymentStatus @default(QUEUED)
+  environment String           @default("production")
+  url         String?
+  commitSha   String?
+  createdAt   DateTime         @default(now())
+  finishedAt  DateTime?
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
+
+model ActivityEvent {
+  id          String    @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  type        String
+  summary     String
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+}
