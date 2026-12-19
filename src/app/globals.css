@@ -80,3 +80,11 @@
 .environment-card-meta{display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid #252c3e;padding-top:9px;color:#aeb6c8;font-size:9px}
 .environment-success{font-size:10px;color:#78dfb8;line-height:1.5}
 @media(max-width:850px){.environment-layout{grid-template-columns:1fr}}
+
+
+.environment-advanced{border-top:1px solid #252c3e;padding-top:10px;color:#aeb6c8;font-size:11px}
+.environment-advanced summary{cursor:pointer;padding:5px 0 10px}
+.environment-advanced label{margin-top:8px}
+.environment-form .template-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.environment-form .template-option{min-width:0}
+@media(max-width:560px){.environment-form .template-grid{grid-template-columns:1fr}}
