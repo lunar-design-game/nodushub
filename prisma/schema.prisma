@@ -85,6 +85,7 @@ model Project {
   creator     User              @relation("ProjectCreator", fields: [creatorId], references: [id])
   repository  Repository?
   deployments Deployment[]
+  environments DevEnvironment[]
 
   @@unique([workspaceId, slug])
   @@index([workspaceId, updatedAt])
@@ -142,7 +143,9 @@ model DevEnvironment {
   workspaceId String
   ownerId     String
   name        String
-  template    String            @default("nextjs")
+  projectId   String?
+  branch      String            @default("main")
+  template    String            @default("repository")
   region      String            @default("us-east")
   cpu         Int               @default(2)
   memoryMb    Int               @default(4096)
@@ -152,6 +155,7 @@ model DevEnvironment {
   updatedAt   DateTime          @updatedAt
   workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   owner       User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project     Project?          @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
   @@index([ownerId, status])
