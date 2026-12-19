@@ -5,33 +5,46 @@ NodusHub is a developer platform bringing projects, code, cloud development, dep
 ## Current foundation
 
 - Next.js App Router, React, and TypeScript
-- Responsive developer dashboard with project search and workspace navigation
-- PostgreSQL development service via Docker Compose
-- Prisma data model for users, workspaces, memberships, projects, repositories, deployments, and activity
-- Prisma client singleton and database-aware health endpoint
-- Tailwind CSS v4 pipeline and custom dark design system
+- Responsive developer dashboard
+- PostgreSQL data model and Prisma client
+- Email/password registration and login with bcrypt password hashing
+- Signed, HTTP-only session cookie and authenticated session endpoint
+- Workspace creation on registration
+- Authenticated project listing and creation API
+- Database-aware health endpoint
 
-## Run locally
+## Local setup
 
 1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env`
+2. Copy `.env.example` to `.env` and set a strong `AUTH_SECRET`
 3. Start PostgreSQL: `docker compose up -d postgres`
 4. Generate the database client: `npm run db:generate`
-5. Create the local schema: `npm run db:push`
+5. Apply the schema: `npm run db:push`
 6. Start the app: `npm run dev`
 
 Open http://localhost:3000. Check service health at http://localhost:3000/api/health.
 
-## Product roadmap
+## API foundation
 
-1. Application shell and navigation
-2. Authentication, accounts, and workspace membership
-3. Persistent projects and Git repository management
-4. Browser-based editor and development environments
-5. Build and deployment workers
-6. Isolated execution sandboxes
-7. Team collaboration and real-time activity
-8. AI provider integrations and usage controls
+- `POST /api/auth/register` — create an account and personal workspace
+- `POST /api/auth/login` — create a signed session
+- `POST /api/auth/logout` — clear the session cookie
+- `GET /api/auth/me` — return the signed-in user
+- `GET /api/projects` — list projects in the user's workspaces
+- `POST /api/projects` — create a project in a workspace
+
+Authentication uses a signed HTTP-only cookie. Configure HTTPS in production and keep `AUTH_SECRET` private. Add email verification, password reset, rate limiting, and abuse protection before public launch.
+
+## Roadmap
+
+1. Authentication, accounts, and workspace membership
+2. Persistent projects and Git repository management
+3. Browser-based editor and development environments
+4. Build and deployment workers
+5. Isolated execution sandboxes
+6. Team collaboration and real-time activity
+7. AI provider integrations and usage controls
+8. Billing, quotas, audit logs, and platform administration
 
 ## Engineering principles
 
@@ -41,4 +54,4 @@ Open http://localhost:3000. Check service health at http://localhost:3000/api/he
 - Use least-privilege access controls and auditable operations.
 - Make infrastructure usage visible and enforce quotas.
 
-The dashboard currently uses sample data. Authentication, project APIs, deployment workers, and AI integrations are not yet connected.
+The dashboard UI still contains illustrative sample metrics. The APIs above are the first persistent backend slice; deployment workers, cloud IDE execution, and AI integrations are not yet connected.
