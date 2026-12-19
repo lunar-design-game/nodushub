@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import {
-  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen,
+  Activity, ArrowRight, ArrowUpRight, Bell, BookOpen,
   Bot, Box, ChevronDown, CircleHelp, Cloud, Code2, Command, Cpu, FileCode2,
   FolderGit2, GitBranch, Globe2, LayoutDashboard, LifeBuoy, Plus, Search,
   Settings2, ShieldCheck, Sparkles, TerminalSquare, Users, Workflow, Zap,
 } from "lucide-react";
 
-const nav = [
+const nav: { title: string; items: { label: string; icon: typeof LayoutDashboard; count?: string; tag?: string }[] }[] = [
   { title: "WORKSPACE", items: [
     { label: "Overview", icon: LayoutDashboard },
     { label: "Projects", icon: FolderGit2, count: "4" },
