@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity, ArrowRight, ArrowUpRight, Bell, BookOpen,
   Bot, Box, ChevronDown, CircleHelp, Cloud, Code2, Command, Cpu, FileCode2,
@@ -43,7 +44,17 @@ const activity = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [active, setActive] = useState("Overview");
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/auth/me").then((response) => {
+      if (mounted && response.status === 401) router.replace("/login");
+    }).catch(() => {
+      if (mounted) router.replace("/login");
+    });
+    return () => { mounted = false; };
+  }, [router]);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const filtered = useMemo(() => projects.filter((p) => (p.name + " " + p.description).toLowerCase().includes(query.toLowerCase())), [query]);
