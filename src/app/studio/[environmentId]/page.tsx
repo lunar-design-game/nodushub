@@ -78,6 +78,7 @@ export default function StudioPage() {
           const draft = localStorage.getItem(draftKey);
           setContent(draft ?? data.content);
           setOriginalContent(data.content);
+          setFileSha(data.sha);
           setSavedDraft(Boolean(draft));
         }
       })
@@ -106,7 +107,24 @@ export default function StudioPage() {
     }
   }
 
-  async function commitToGitHub() {\n    if (!activeFile || !dirty || committing) return;\n    const message = window.prompt("Commit message", `Update ${activeFile}`);\n    if (!message?.trim()) return;\n    setCommitting(true); setError(""); setCommitNotice("");\n    try {\n      const response = await fetch(`/api/environments/${params.environmentId}/commit`, {\n        method: "POST", headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ path: activeFile, content, message, sha: fileSha }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Could not commit this file.");\n      setOriginalContent(content); setFileSha(data.contentSha || fileSha); setSavedDraft(false);\n      localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);\n      setCommitNotice(`Committed to ${data.branch} · ${String(data.commitSha || "").slice(0, 7)}`);\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not commit this file."); }\n    finally { setCommitting(false); }\n  }\n\n  function discardDraft() {
+  async function commitToGitHub() {
+    if (!activeFile || !dirty || committing) return;
+    const message = window.prompt("Commit message", `Update ${activeFile}`);
+    if (!message?.trim()) return;
+    setCommitting(true); setError(""); setCommitNotice("");
+    try {
+      const response = await fetch(`/api/environments/${params.environmentId}/commit`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: activeFile, content, message, sha: fileSha }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not commit this file.");
+      setOriginalContent(content); setFileSha(data.contentSha || fileSha); setSavedDraft(false);
+      localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);
+      setCommitNotice(`Committed to ${data.branch} · ${String(data.commitSha || "").slice(0, 7)}`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not commit this file."); }
+    finally { setCommitting(false); }
+  }\n\n  function discardDraft() {
     if (!activeFile || !window.confirm("Discard the local draft and reload the latest GitHub version?")) return;
     localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);
     setContent(originalContent);
