@@ -1,11 +1,25 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { decryptGitHubToken } from "@/lib/github-token";
 import { prisma } from "@/lib/prisma";
 
 type Context = { params: Promise<{ environmentId: string }> };
 
 function githubPath(value: string) {
   return value.split("/").map((part) => encodeURIComponent(part)).join("/");
+}
+
+function githubFailure(status: number, fallback: string) {
+  if (status === 401) {
+    return NextResponse.json({ error: "GitHub authorization expired or was revoked. Reconnect your GitHub account." }, { status: 401 });
+  }
+  if (status === 403) {
+    return NextResponse.json({ error: "GitHub denied this request. Check that the connected account has repository access and has not reached its API limit." }, { status: 403 });
+  }
+  if (status === 404) {
+    return NextResponse.json({ error: "The requested GitHub branch or file was not found. Check the repository and branch settings." }, { status: 404 });
+  }
+  return NextResponse.json({ error: fallback }, { status: 502 });
 }
 
 export async function GET(request: Request, context: Context) {
@@ -28,23 +42,34 @@ export async function GET(request: Request, context: Context) {
     return NextResponse.json({ error: "Connect a GitHub repository to this project first." }, { status: 409 });
   }
 
+  const account = await prisma.githubAccount.findUnique({ where: { userId: user.id } });
+  if (!account) {
+    return NextResponse.json({ error: "Connect your GitHub account to load repository files. Select Connect GitHub and authorize NodusHub." }, { status: 409 });
+  }
+
   const match = repository.cloneUrl.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/);
   if (!match) return NextResponse.json({ error: "The connected GitHub repository URL is invalid." }, { status: 400 });
   const [, owner, repo] = match;
   const branch = environment.branch || repository.defaultBranch || "main";
   const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-  const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "NodusHub" };
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "NodusHub",
+    Authorization: `Bearer ${decryptGitHubToken(account)}`,
+  };
 
   try {
     const refResponse = await fetch(`${api}/git/ref/heads/${githubPath(branch)}`, { headers, cache: "no-store" });
-    if (!refResponse.ok) {
-      return NextResponse.json({ error: refResponse.status === 404 ? `Branch "${branch}" was not found in the connected repository.` : "GitHub could not resolve this branch." }, { status: refResponse.status === 404 ? 404 : 502 });
-    }
+    if (!refResponse.ok) return githubFailure(refResponse.status, "GitHub could not resolve this branch.");
     const refData = await refResponse.json();
+
     const treeResponse = await fetch(`${api}/git/trees/${refData.object.sha}?recursive=1`, { headers, cache: "no-store" });
-    if (!treeResponse.ok) return NextResponse.json({ error: "Could not load the repository file tree from GitHub." }, { status: 502 });
+    if (!treeResponse.ok) return githubFailure(treeResponse.status, "Could not load the repository file tree from GitHub.");
     const treeData = await treeResponse.json();
-    if (treeData.truncated) return NextResponse.json({ error: "This repository is too large to list in one request. Directory pagination will be added next." }, { status: 413 });
+    if (treeData.truncated) {
+      return NextResponse.json({ error: "This repository is too large to list in one request. Directory pagination will be added next." }, { status: 413 });
+    }
 
     const url = new URL(request.url);
     const filePath = url.searchParams.get("path");
@@ -63,13 +88,13 @@ export async function GET(request: Request, context: Context) {
     if (!exists) return NextResponse.json({ error: "File not found in this branch." }, { status: 404 });
 
     const contentResponse = await fetch(`${api}/contents/${githubPath(filePath)}?ref=${encodeURIComponent(branch)}`, { headers, cache: "no-store" });
-    if (!contentResponse.ok) return NextResponse.json({ error: "Could not load this file from GitHub." }, { status: 502 });
+    if (!contentResponse.ok) return githubFailure(contentResponse.status, "Could not load this file from GitHub.");
     const contentData = await contentResponse.json();
     if (contentData.encoding !== "base64" || typeof contentData.content !== "string") {
       return NextResponse.json({ error: "This file format cannot be opened in the text editor." }, { status: 415 });
     }
-    const content = Buffer.from(contentData.content.replace(/\n/g, ""), "base64").toString("utf8");
-    if (content.includes("\u0000")) return NextResponse.json({ error: "Binary files cannot be opened in the text editor." }, { status: 415 });
+    const content = Buffer.from(contentData.content.replace(/\\n/g, ""), "base64").toString("utf8");
+    if (content.includes("\\u0000")) return NextResponse.json({ error: "Binary files cannot be opened in the text editor." }, { status: 415 });
     return NextResponse.json({ repository: `${owner}/${repo}`, branch, path: filePath, content, sha: contentData.sha });
   } catch (error) {
     console.error("Repository file API failed", error);
