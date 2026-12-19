@@ -79,7 +79,7 @@ export default function Home() {
             <p className="nav-heading">{group.title}</p>
             {group.items.map((item) => {
               const Icon = item.icon;
-              return <button key={item.label} className={`nav-link ${active === item.label ? "active" : ""}`} onClick={() => item.label === "Projects" ? router.push("/projects") : setActive(item.label)}>
+              return <button key={item.label} className={`nav-link ${active === item.label ? "active" : ""}`} onClick={() => item.label === "Projects" ? router.push("/projects") : item.label === "Environments" || item.label === "Code" ? router.push("/environments") : setActive(item.label)}>
                 <Icon size={17} /><span>{item.label}</span>{item.count && <em>{item.count}</em>}{item.tag && <small>{item.tag}</small>}
               </button>;
             })}
