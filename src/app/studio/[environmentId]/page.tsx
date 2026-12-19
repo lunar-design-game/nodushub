@@ -7,6 +7,17 @@ import { ArrowLeft, Code2, FileCode2, FileJson, Folder, GitBranch, PanelLeft, Pl
 type RepoFile = { path: string; name: string };
 type FileResponse = { repository: string; branch: string; path: string; content: string; sha: string };
 type TreeResponse = { repository: string; branch: string; files: RepoFile[]; sha: string };
+type ApiResponse = { error?: string; connected?: boolean; login?: string | null; oauthConfigured?: boolean; encryptionConfigured?: boolean; repository?: string; branch?: string; files?: RepoFile[]; content?: string; sha?: string; path?: string; commitSha?: string; contentSha?: string };
+
+async function readApiResponse(response: Response): Promise<ApiResponse> {
+  const body = await response.text();
+  if (!body) return { error: `Server returned an empty response (HTTP ${response.status}).` };
+  try {
+    return JSON.parse(body) as ApiResponse;
+  } catch {
+    return { error: `Server returned an invalid response (HTTP ${response.status}). Check the Codespace terminal for the server error.` };
+  }
+}
 
 function languageFor(path: string) {
   const extension = path.split(".").pop()?.toLowerCase();
@@ -27,6 +38,8 @@ export default function StudioPage() {
   const [fileSha, setFileSha] = useState("");
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubLogin, setGithubLogin] = useState("");
+  const [oauthConfigured, setOauthConfigured] = useState(false);
+  const [githubStatusLoaded, setGithubStatusLoaded] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [commitNotice, setCommitNotice] = useState("");
   const [loadingTree, setLoadingTree] = useState(true);
@@ -41,10 +54,21 @@ export default function StudioPage() {
     setLoadingTree(true);
     setError("");
     try {
+      const statusResponse = await fetch("/api/github/status", { cache: "no-store" });
+      const status = await readApiResponse(statusResponse);
+      setGithubStatusLoaded(true);
+      setOauthConfigured(Boolean(status.oauthConfigured));
+      setGithubConnected(Boolean(status.connected));
+      setGithubLogin(status.login || "");
+      if (!statusResponse.ok) throw new Error(status.error || "Could not verify your NodusHub sign-in.");
+      if (!status.oauthConfigured) throw new Error("GitHub OAuth is not configured on this NodusHub server. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the local .env file, then restart the dev server.");
+      if (!status.encryptionConfigured) throw new Error("GitHub token encryption is not configured. Add GITHUB_TOKEN_ENCRYPTION_KEY to the local .env file, then restart the dev server.");
+      if (!status.connected) throw new Error("Connect your GitHub account using the Connect GitHub button before loading repository files.");
+
       const response = await fetch(`/api/environments/${params.environmentId}/files`, { cache: "no-store" });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || "Could not load repository files.");
-      setTree(data);
+      setTree(data as TreeResponse);
       if (data.files?.length && !activeFile) setActiveFile(data.files[0].path);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load repository files.");
@@ -55,14 +79,7 @@ export default function StudioPage() {
 
   useEffect(() => { void loadTree(); }, [loadTree]);
 
-  useEffect(() => {
-    fetch("/api/github/status", { cache: "no-store" }).then(async (response) => {
-      if (!response.ok) return;
-      const data = await response.json();
-      setGithubConnected(Boolean(data.connected));
-      setGithubLogin(data.login || "");
-    }).catch(() => setGithubConnected(false));
-  }, []);
+
 
   useEffect(() => {
     if (!activeFile) return;
@@ -71,7 +88,7 @@ export default function StudioPage() {
     setError("");
     fetch(`/api/environments/${params.environmentId}/files?path=${encodeURIComponent(activeFile)}`, { cache: "no-store" })
       .then(async (response) => {
-        const data = await response.json();
+        const data = await readApiResponse(response);
         if (!response.ok) throw new Error(data.error || "Could not open file.");
         if (live) {
           const draftKey = `nodushub-draft:${params.environmentId}:${activeFile}`;
@@ -117,7 +134,7 @@ export default function StudioPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path: activeFile, content, message, sha: fileSha }),
       });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || "Could not commit this file.");
       setOriginalContent(content); setFileSha(data.contentSha || fileSha); setSavedDraft(false);
       localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);
@@ -139,7 +156,7 @@ export default function StudioPage() {
     <header className="studio-topbar">
       <a href="/environments" className="studio-back"><ArrowLeft size={15}/> Codespaces</a>
       <div className="studio-breadcrumb"><Code2 size={15}/> <strong>NodusHub Studio</strong><span>/</span><span>{tree?.repository || params.environmentId.slice(0,10)}</span></div>
-      <div className="studio-top-actions"><span className="studio-queued-dot"/> {tree?.branch || "Loading branch"} <button onClick={() => setPreviewOpen(v=>!v)}><Play size={14}/> Preview</button>{githubConnected ? <button onClick={commitToGitHub} disabled={!activeFile || !dirty || committing}><GitBranch size={14}/> {committing ? "Committing…" : "Commit to GitHub"}</button> : <a className="studio-connect-github" href="/api/github/connect">Connect GitHub</a>}<button onClick={saveDraft} disabled={!activeFile || !dirty}><Save size={14}/> Save draft</button></div>
+      <div className="studio-top-actions"><span className="studio-queued-dot"/> {tree?.branch || "Loading branch"} <button onClick={() => setPreviewOpen(v=>!v)}><Play size={14}/> Preview</button>{githubConnected ? <button onClick={commitToGitHub} disabled={!activeFile || !dirty || committing}><GitBranch size={14}/> {committing ? "Committing…" : "Commit to GitHub"}</button> : githubStatusLoaded && oauthConfigured ? <a className="studio-connect-github" href="/api/github/connect">Connect GitHub</a> : <span className="studio-connect-github" title="Configure GitHub OAuth in the server .env file">GitHub not configured</span>}<button onClick={saveDraft} disabled={!activeFile || !dirty}><Save size={14}/> Save draft</button></div>
     </header>
     <div className="studio-workspace">
       <aside className="studio-activity"><button className="active" title="Explorer"><PanelLeft size={20}/></button><button title="Search"><Search size={19}/></button><button title="Source control"><GitBranch size={19}/></button><button title="Settings"><Settings2 size={19}/></button></aside>
