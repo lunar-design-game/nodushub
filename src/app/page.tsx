@@ -100,7 +100,7 @@ export default function Home() {
         </header>
 
         <div className="content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR DEVELOPMENT WORKSPACE</div><h1>{active === "Overview" ? "Good afternoon, developer." : active}</h1><p className="subtitle">{active === "Overview" ? "Everything you need to build, ship, and scale — in one place." : `Your ${active.toLowerCase()} workspace. More capabilities are being connected.`}</p></div><button className="primary-button" onClick={() => announce("Project creation wizard is the next feature we're building.")}><Plus size={17}/> New project</button></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR DEVELOPMENT WORKSPACE</div><h1>{active === "Overview" ? "Good afternoon, developer." : active}</h1><p className="subtitle">{active === "Overview" ? "Everything you need to build, ship, and scale — in one place." : `Your ${active.toLowerCase()} workspace. More capabilities are being connected.`}</p></div><button className="primary-button" onClick={() => router.push("/projects")}><Plus size={17}/> New project</button></div>
 
           <div className="stats-grid">
             <article className="stat-card"><div className="stat-label">Total projects <span className="stat-icon blue"><FolderGit2 size={17}/></span></div><div className="stat-value">04 <span className="stat-change"><ArrowUpRight size={13}/> 2 this month</span></div><div className="stat-foot">Across your workspace</div></article>
