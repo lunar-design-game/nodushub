@@ -5,19 +5,22 @@ NodusHub is a developer platform bringing projects, code, cloud development, dep
 ## Current foundation
 
 - Next.js App Router, React, and TypeScript
-- Responsive dark developer dashboard
-- Project overview cards and client-side project search
-- Workspace navigation, activity preview, and usage indicators
-- Tailwind CSS v4 build pipeline with a custom CSS design system
+- Responsive developer dashboard with project search and workspace navigation
+- PostgreSQL development service via Docker Compose
+- Prisma data model for users, workspaces, memberships, projects, repositories, deployments, and activity
+- Prisma client singleton and database-aware health endpoint
+- Tailwind CSS v4 pipeline and custom dark design system
 
 ## Run locally
 
-```bash
-npm install
-npm run dev
-```
+1. Install dependencies: `npm install`
+2. Copy `.env.example` to `.env`
+3. Start PostgreSQL: `docker compose up -d postgres`
+4. Generate the database client: `npm run db:generate`
+5. Create the local schema: `npm run db:push`
+6. Start the app: `npm run dev`
 
-Open http://localhost:3000.
+Open http://localhost:3000. Check service health at http://localhost:3000/api/health.
 
 ## Product roadmap
 
@@ -34,8 +37,8 @@ Open http://localhost:3000.
 
 - Keep the web application separate from build and execution workers.
 - Never run untrusted user code inside the web application process.
-- Store secrets server-side and never expose them to browser bundles.
+- Store secrets server-side and never expose them to client-side code.
 - Use least-privilege access controls and auditable operations.
 - Make infrastructure usage visible and enforce quotas.
 
-The dashboard currently uses sample data. Backend integrations are not yet connected.
+The dashboard currently uses sample data. Authentication, project APIs, deployment workers, and AI integrations are not yet connected.
