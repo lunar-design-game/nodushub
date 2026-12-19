@@ -57,7 +57,7 @@ export default function StudioPage() {
       const statusResponse = await fetch("/api/github/status", { cache: "no-store" });
       const status = await readApiResponse(statusResponse);
       setGithubStatusLoaded(true);
-      setOauthConfigured(Boolean(status.oauthConfigured));
+      setOauthConfigured(Boolean(status.oauthConfigured && status.encryptionConfigured));
       setGithubConnected(Boolean(status.connected));
       setGithubLogin(status.login || "");
       if (!statusResponse.ok) throw new Error(status.error || "Could not verify your NodusHub sign-in.");
