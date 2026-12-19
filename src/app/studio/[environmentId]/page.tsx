@@ -124,7 +124,9 @@ export default function StudioPage() {
       setCommitNotice(`Committed to ${data.branch} · ${String(data.commitSha || "").slice(0, 7)}`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not commit this file."); }
     finally { setCommitting(false); }
-  }\n\n  function discardDraft() {
+  }
+
+  function discardDraft() {
     if (!activeFile || !window.confirm("Discard the local draft and reload the latest GitHub version?")) return;
     localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);
     setContent(originalContent);
