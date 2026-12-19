@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from "react";
 import {
-  Activity, ArrowDown, ArrowRight, Bell, Blocks, Bot, Box, Check,
-  ChevronDown, CircleHelp, Cloud, Code2, Command, Cpu, Database,
-  FileCode2, FolderGit2, GitBranch, Globe2, LayoutDashboard, LifeBuoy,
-  Menu, MoreHorizontal, Plus, Search, Settings2, ShieldCheck, Sparkles,
-  TerminalSquare, Users, X, Zap
+  Activity, ArrowRight, Bell, Blocks, Bot, Box, Check,
+  ChevronDown, CircleHelp, Cloud, Code2, FileCode2, FolderGit2, GitBranch,
+  LayoutDashboard, Menu, MoreHorizontal, Plus, Search, Settings2,
+  ShieldCheck, Sparkles, Users, X, Zap
 } from "lucide-react";
 
 type Project = { name: string; description: string; language: string; color: string; updated: string; status: string };
