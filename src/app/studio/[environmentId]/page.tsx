@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ChevronDown, Code2, Command, FileCode2, FileJson, Folder, GitBranch, PanelLeft, Play, Save, Search, Settings2, Terminal, X } from "lucide-react";
 
@@ -40,7 +40,7 @@ export default function StudioPage() {
     <header className="studio-topbar">
       <a href="/environments" className="studio-back"><ArrowLeft size={15}/> Codespaces</a>
       <div className="studio-breadcrumb"><Code2 size={15}/> <strong>NodusHub Studio</strong><span>/</span><span>{params.environmentId.slice(0,10)}</span></div>
-      <div className="studio-top-actions"><span className="studio-queued-dot"/> Queued <button onClick={() => setPreviewOpen(v=>!v)}><Play size={14}/> Preview</button><button onClick={() => setSaved(true)}><Save size={14}/> Save draft</button></div>
+      <div className="studio-top-actions"><span className="studio-queued-dot"/> Queued <button onClick={() => setPreviewOpen(v=>!v)}><Play size={14}/> Preview</button><button onClick={() => { try { localStorage.setItem("nodushub-studio-" + params.environmentId, JSON.stringify(files)); setSaved(true); } catch { setSaved(false); } }}><Save size={14}/> Save draft</button></div>
     </header>
     <div className="studio-workspace">
       <aside className="studio-activity"><button className="active"><FilesIcon/></button><button title="Search"><Search size={19}/></button><button title="Source control"><GitBranch size={19}/></button><button title="Settings"><Settings2 size={19}/></button></aside>
@@ -50,7 +50,7 @@ export default function StudioPage() {
         {["package.json","README.md"].map(path=><button key={path} className={"studio-tree-row "+(activeFile===path?"selected":"")} onClick={()=>setActiveFile(path)}>{path.endsWith("json")?<FileJson size={14}/>:<FileCode2 size={14}/>} {path}</button>)}
       </div><div className="studio-explorer-footer">WORKSPACE<br/><small>Environment {params.environmentId.slice(0,8)}</small></div></aside>
       <section className="studio-editor-area">
-        <div className="studio-tabs"><div className="studio-tab">{fileIcon}{activeFile}<X size={13}/></div><span className="studio-unsaved">{saved?"Saved locally":"●"}</span></div>
+        <div className="studio-tabs"><div className="studio-tab">{fileIcon}{activeFile}<X size={13}/></div><span className="studio-unsaved">{saved?"Saved in this browser":"●"}</span></div>
         <div className="studio-editor">
           <div className="studio-gutter">{Array.from({length:Math.max(lineCount,1)},(_,i)=><span key={i}>{i+1}</span>)}</div>
           <textarea spellCheck={false} value={files[activeFile] || ""} onChange={e=>updateCode(e.target.value)} aria-label={"Code editor for "+activeFile} />
