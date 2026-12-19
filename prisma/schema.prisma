@@ -41,6 +41,7 @@ model User {
   createdProjects Project[]       @relation("ProjectCreator")
   createdWorkspaces Workspace[]   @relation("WorkspaceCreator")
   activities      ActivityEvent[]
+  environments    DevEnvironment[]
 }
 
 model Workspace {
@@ -54,6 +55,7 @@ model Workspace {
   memberships Membership[]
   projects    Project[]
   activities  ActivityEvent[]
+  environments DevEnvironment[]
 }
 
 model Membership {
@@ -125,4 +127,32 @@ model ActivityEvent {
   actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+}
+
+enum EnvironmentStatus {
+  QUEUED
+  PROVISIONING
+  RUNNING
+  STOPPED
+  FAILED
+}
+
+model DevEnvironment {
+  id          String            @id @default(cuid())
+  workspaceId String
+  ownerId     String
+  name        String
+  template    String            @default("nextjs")
+  region      String            @default("us-east")
+  cpu         Int               @default(2)
+  memoryMb    Int               @default(4096)
+  status      EnvironmentStatus @default(QUEUED)
+  provider    String            @default("unconfigured")
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner       User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([ownerId, status])
 }
