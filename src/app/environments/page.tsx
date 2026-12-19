@@ -40,7 +40,8 @@ export default function EnvironmentsPage() {
     const [projectResponse, environmentResponse] = await Promise.all([fetch("/api/projects"), fetch("/api/environments")]);
     if (projectResponse.status === 401 || environmentResponse.status === 401) { router.replace("/login"); return; }
     const [projectData, environmentData] = await Promise.all([readJson(projectResponse), readJson(environmentResponse)]);
-    if (!projectResponse.ok || !environmentResponse.ok) throw new Error(projectData.error || environmentData.error || "Could not load codespaces.");
+    if (!projectResponse.ok) throw new Error(`Projects API (${projectResponse.status}): ${projectData.error || projectData.detail || "request failed"}`);
+    if (!environmentResponse.ok) throw new Error(`Codespaces API (${environmentResponse.status}): ${environmentData.error || "request failed"}${environmentData.detail ? ` — ${environmentData.detail}` : ""}`);
     const available = (projectData.workspaces || []) as Workspace[];
     setWorkspaces(available);
     const allProjects = available.flatMap(w => w.projects || []);
