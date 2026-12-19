@@ -42,6 +42,7 @@ model User {
   createdWorkspaces Workspace[]   @relation("WorkspaceCreator")
   activities      ActivityEvent[]
   environments    DevEnvironment[]
+  githubAccount   GitHubAccount?
 }
 
 model Workspace {
@@ -159,4 +160,18 @@ model DevEnvironment {
 
   @@index([workspaceId, createdAt])
   @@index([ownerId, status])
+}
+
+
+model GitHubAccount {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  githubUserId    Int      @unique
+  login           String
+  accessTokenEnc  String
+  tokenIv         String
+  tokenTag        String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
