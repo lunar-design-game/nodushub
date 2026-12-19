@@ -93,9 +93,9 @@ export default function StudioPage() {
         if (live) {
           const draftKey = `nodushub-draft:${params.environmentId}:${activeFile}`;
           const draft = localStorage.getItem(draftKey);
-          setContent(draft ?? data.content);
-          setOriginalContent(data.content);
-          setFileSha(data.sha);
+          setContent(draft ?? data.content ?? "");
+          setOriginalContent(data.content ?? "");
+          setFileSha(data.sha ?? "");
           setSavedDraft(Boolean(draft));
         }
       })
