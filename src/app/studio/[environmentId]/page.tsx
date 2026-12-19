@@ -24,6 +24,11 @@ export default function StudioPage() {
   const [activeFile, setActiveFile] = useState("");
   const [content, setContent] = useState("");
   const [originalContent, setOriginalContent] = useState("");
+  const [fileSha, setFileSha] = useState("");
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [githubLogin, setGithubLogin] = useState("");
+  const [committing, setCommitting] = useState(false);
+  const [commitNotice, setCommitNotice] = useState("");
   const [loadingTree, setLoadingTree] = useState(true);
   const [loadingFile, setLoadingFile] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +54,15 @@ export default function StudioPage() {
   }, [params.environmentId, activeFile]);
 
   useEffect(() => { void loadTree(); }, [loadTree]);
+
+  useEffect(() => {
+    fetch("/api/github/status", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json();
+      setGithubConnected(Boolean(data.connected));
+      setGithubLogin(data.login || "");
+    }).catch(() => setGithubConnected(false));
+  }, []);
 
   useEffect(() => {
     if (!activeFile) return;
@@ -92,7 +106,7 @@ export default function StudioPage() {
     }
   }
 
-  function discardDraft() {
+  async function commitToGitHub() {\n    if (!activeFile || !dirty || committing) return;\n    const message = window.prompt("Commit message", `Update ${activeFile}`);\n    if (!message?.trim()) return;\n    setCommitting(true); setError(""); setCommitNotice("");\n    try {\n      const response = await fetch(`/api/environments/${params.environmentId}/commit`, {\n        method: "POST", headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ path: activeFile, content, message, sha: fileSha }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Could not commit this file.");\n      setOriginalContent(content); setFileSha(data.contentSha || fileSha); setSavedDraft(false);\n      localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);\n      setCommitNotice(`Committed to ${data.branch} · ${String(data.commitSha || "").slice(0, 7)}`);\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not commit this file."); }\n    finally { setCommitting(false); }\n  }\n\n  function discardDraft() {
     if (!activeFile || !window.confirm("Discard the local draft and reload the latest GitHub version?")) return;
     localStorage.removeItem(`nodushub-draft:${params.environmentId}:${activeFile}`);
     setContent(originalContent);
@@ -105,7 +119,7 @@ export default function StudioPage() {
     <header className="studio-topbar">
       <a href="/environments" className="studio-back"><ArrowLeft size={15}/> Codespaces</a>
       <div className="studio-breadcrumb"><Code2 size={15}/> <strong>NodusHub Studio</strong><span>/</span><span>{tree?.repository || params.environmentId.slice(0,10)}</span></div>
-      <div className="studio-top-actions"><span className="studio-queued-dot"/> {tree?.branch || "Loading branch"} <button onClick={() => setPreviewOpen(v=>!v)}><Play size={14}/> Preview</button><button onClick={saveDraft} disabled={!activeFile || !dirty}><Save size={14}/> Save draft</button></div>
+      <div className="studio-top-actions"><span className="studio-queued-dot"/> {tree?.branch || "Loading branch"} <button onClick={() => setPreviewOpen(v=>!v)}><Play size={14}/> Preview</button>{githubConnected ? <button onClick={commitToGitHub} disabled={!activeFile || !dirty || committing}><GitBranch size={14}/> {committing ? "Committing…" : "Commit to GitHub"}</button> : <a className="studio-connect-github" href="/api/github/connect">Connect GitHub</a>}<button onClick={saveDraft} disabled={!activeFile || !dirty}><Save size={14}/> Save draft</button></div>
     </header>
     <div className="studio-workspace">
       <aside className="studio-activity"><button className="active" title="Explorer"><PanelLeft size={20}/></button><button title="Search"><Search size={19}/></button><button title="Source control"><GitBranch size={19}/></button><button title="Settings"><Settings2 size={19}/></button></aside>
@@ -123,7 +137,7 @@ export default function StudioPage() {
       </aside>
       <section className="studio-editor-area">
         <div className="studio-tabs"><div className="studio-tab">{fileIcon}{activeFile || "No file selected"}{dirty?<span className="studio-unsaved">●</span>:null}</div><span className="studio-unsaved">{savedDraft?"Local draft saved":dirty?"Unsaved changes":""}</span></div>
-        {error&&<div className="studio-error">{error}</div>}
+        {error&&<div className="studio-error">{error}</div>}{commitNotice&&<div className="studio-commit-notice">{commitNotice}</div>}
         <div className="studio-editor">
           <div className="studio-gutter">{Array.from({length:Math.max(lineCount,1)},(_,i)=><span key={i}>{i+1}</span>)}</div>
           {loadingFile?<div className="studio-tree-message">Loading file from GitHub…</div>:<textarea spellCheck={false} value={content} onChange={event=>{setContent(event.target.value);setSavedDraft(false);}} aria-label={"Code editor for "+activeFile} disabled={!activeFile}/>}
@@ -133,7 +147,7 @@ export default function StudioPage() {
       </section>
       {previewOpen&&<aside className="studio-preview"><div className="studio-pane-heading">PREVIEW <button onClick={()=>setPreviewOpen(false)}><X size={14}/></button></div><div className="studio-preview-empty"><Play size={23}/><strong>Preview unavailable</strong><p>Connect a compute runner to install dependencies and start your app.</p></div></aside>}
     </div>
-    <footer className="studio-status"><span><GitBranch size={12}/> {tree?.branch || "—"}</span><span>UTF-8</span><span>{activeFile?languageFor(activeFile):"No language"}</span><span className="studio-status-right">{dirty?"Unsaved changes":savedDraft?"Local draft saved":"GitHub source loaded · Read only sync"}</span></footer>
+    <footer className="studio-status"><span><GitBranch size={12}/> {tree?.branch || "—"}</span><span>UTF-8</span><span>{activeFile?languageFor(activeFile):"No language"}</span><span className="studio-status-right">{dirty?"Unsaved changes":commitNotice || (savedDraft?"Local draft saved":"GitHub source loaded · "+(githubConnected?"write enabled":"read only"))}</span></footer>
     {savedDraft&&<div className="studio-draft-actions"><span>This edit is saved only in this browser, not committed to GitHub.</span><button onClick={discardDraft}>Discard draft</button></div>}
   </main>;
 }
